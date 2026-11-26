@@ -18,6 +18,7 @@ from .multimodelcheckpointiteratorfirst import MultiModelCheckpointIteratorFirst
 
 from .danbooru import Ranbooru
 from .csv_prompt.csv_prompt_builder import CSVPromptBuilder
+from .random_weighted_artists.random_weighted_artists import RandomWeightedArtists
 
 
 WEB_DIRECTORY = "./web"
@@ -43,6 +44,7 @@ NODE_CLASS_MAPPINGS = {
     "MultiModelPromptSaver": MultiModelPromptSaver,
     "MultiModelCheckpointIteratorFirst": MultiModelCheckpointIteratorFirst,
     "CSVPromptBuilder": CSVPromptBuilder,
+    "RandomWeightedArtists": RandomWeightedArtists,
 
 }
 
@@ -66,6 +68,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "MultiModelCheckpointIteratorFirst": "MultiModelCheckpointIteratorFirst",
     "MultiModelPromptSaver": "MultiModelPromptSaver",
     "CSVPromptBuilder": "CSV Prompt Builder",
+    "RandomWeightedArtists": "Random Weighted Artists",
 }
 
 __all__ = NODE_CLASS_MAPPINGS
