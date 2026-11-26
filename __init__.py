@@ -5,6 +5,9 @@ from .stringhasher import StringHasher
 from .dataloader import ImmatureImageDataLoader
 from .imagecounter import ImmatureImageCounter
 from .cached_checkpoint import CachedCheckpoint
+from .model_selector import ModelSelector
+from .text_shuffler import TextShuffler
+from .text_concat import TextConcat
 from .escapedfind import BracketEscaper
 from .girlselector import RandomCharacterSelector
 from .schedulerselector import *
@@ -24,6 +27,9 @@ NODE_CLASS_MAPPINGS = {
     "ImmatureImageDataLoader": ImmatureImageDataLoader,
     "ImmatureImageCounter": ImmatureImageCounter,
     "CachedCheckpoint": CachedCheckpoint,
+    "ModelSelector": ModelSelector,
+    "TextShuffler": TextShuffler,
+    "TextConcat": TextConcat,
     "BracketEscaper": BracketEscaper,
     "RandomCharacterSelector": RandomCharacterSelector,
     "RapidSchedulerSelector": RapidSchedulerSelector,
@@ -44,6 +50,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ImmatureImageDataLoader": "Immature Image Data Loader",
     "ImmatureImageCounter": "Immature Image Counter",
     "CachedCheckpoint": "Cached Checkpoint",
+    "ModelSelector": "Model Selector",
+    "TextShuffler": "Text Shuffler",
+    "TextConcat": "Text Concat",
     "BracketEscaper": "Bracket Escaper",
     "RapidSchedulerSelector": "Scheduler Selector",
     "RapidSchedulerCombo": "Rapid Scheduler Combo",
