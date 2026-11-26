@@ -17,7 +17,10 @@ from .multimodelcheckpointiterator import *
 from .multimodelcheckpointiteratorfirst import MultiModelCheckpointIteratorFirst
 
 from .danbooru import Ranbooru
+from .csv_prompt.csv_prompt_builder import CSVPromptBuilder
 
+
+WEB_DIRECTORY = "./web"
 
 # A dictionary that contains all nodes you want to export with their names
 NODE_CLASS_MAPPINGS = {
@@ -39,7 +42,8 @@ NODE_CLASS_MAPPINGS = {
     "MultiModelCheckpointIterator": MultiModelCheckpointIterator,
     "MultiModelPromptSaver": MultiModelPromptSaver,
     "MultiModelCheckpointIteratorFirst": MultiModelCheckpointIteratorFirst,
-    
+    "CSVPromptBuilder": CSVPromptBuilder,
+
 }
 
 # A dictionary that contains the friendly/humanly readable titles for the nodes
@@ -61,6 +65,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "MultiModelCheckpointIterator": "MultiModelCheckpointIterator",
     "MultiModelCheckpointIteratorFirst": "MultiModelCheckpointIteratorFirst",
     "MultiModelPromptSaver": "MultiModelPromptSaver",
+    "CSVPromptBuilder": "CSV Prompt Builder",
 }
 
 __all__ = NODE_CLASS_MAPPINGS
