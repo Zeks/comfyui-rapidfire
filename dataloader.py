@@ -71,6 +71,8 @@ class ImmatureImageDataLoader:
                         image_filenames_dict[root] = fullpath
         else:
             print(f"[loadImageData] image folder does not exist: {image_folder_path}")
+            
+            
 
         # Read JSONL data
         if os.path.isfile(jsonl_path):
@@ -129,19 +131,14 @@ class ImmatureImageDataLoader:
             self._loaded_seeds = []
 
     def loadImageData(self, index, date, subfolder):
-        # Negative index resets the internal counter
-        if index < 0:
-            self._counter = 0
-
         self._load_if_needed(date, subfolder)
 
-        if self._counter >= len(self._loaded_seeds):
-            raise DataExhaustedError("No more entries to process (exhausted all seeds)")
+        # Use the provided index directly
+        if index < 0 or index >= len(self._loaded_seeds):
+            raise DataExhaustedError(f"Invalid index {index}. Available entries: {len(self._loaded_seeds)}")
 
-        seed = self._loaded_seeds[self._counter]
+        seed = self._loaded_seeds[index]
         entry = self._data_by_seed.get(seed, {})
-
-        self._counter += 1
 
         return (
             seed,
