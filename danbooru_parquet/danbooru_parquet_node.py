@@ -48,6 +48,17 @@ class DanbooruParquetRandomPost:
       connection still holds.
     * No JS / no dynamic widgets: the widget set is static, so the
       ContainsAnyDict / addCustomWidget stack is not needed here.
+    * replace_character: single input = "with whom". The "who" is always
+      the post's own characters, read from the database (tag_string_character)
+      - those character_(...) tokens are what the fetch puts into the tags.
+      The DB field and tag_string share the exact same token format (both
+      lowercased at build), so matching is exact and bracket nesting
+      (character_(luffy_(op))) needs no special parsing. If the post has
+      characters but none are present in the tag string, the replacement is
+      appended. Runs on the raw tag list BEFORE replace/blacklist.
+      Empty = feature off.
+    * artist_tags output: the processed tags with the artist prepended
+      ("artist, tags"), for convenience in downstream prompt building.
     * Everything logs through the shared [rf-csv] console stream.
     """
 
@@ -111,6 +122,19 @@ class DanbooruParquetRandomPost:
                     "multiline": False,
                     "placeholder": "replacement string (empty = delete)"
                 }),
+                # --- Character replacement: "with whom" only ---
+                # The "who" is always the post's OWN characters, read from the
+                # database (tag_string_character) - they are what got fetched
+                # into the tags. This input is just what they become.
+                "replace_character": ("STRING", {
+                    "default": "",
+                    "multiline": False,
+                    "placeholder": (
+                        "what to replace the post's characters with in the "
+                        "output tags (empty = keep them as-is). The character "
+                        "tags themselves (character_(...)) come from the fetched post"
+                    )
+                }),
                 "blacklist": ("STRING", {
                     "default": "",
                     "multiline": True,
@@ -156,21 +180,25 @@ class DanbooruParquetRandomPost:
             return ""
         return os.path.abspath(os.path.expanduser(raw))
 
-    RETURN_TYPES = ("STRING", "INT", "STRING", "STRING", "STRING")
-    RETURN_NAMES = ("tags", "post_id", "image_url", "artist", "character")
+    RETURN_TYPES = ("STRING", "INT", "STRING", "STRING", "STRING", "STRING")
+    RETURN_NAMES = ("tags", "post_id", "image_url", "artist", "character", "artist_tags")
     FUNCTION = "get_random_post"
     CATEGORY = "Danbooru"
     DESCRIPTION = (
         "Pick a random post from a local Danbooru posts parquet / DuckDB.\n"
         "Supports rating filter (exact / and below / and above),\n"
         "boolean tag expressions, tag replacement and blacklist.\n"
-        "Artist and Character tags are returned as separate outputs."
+        "replace_character: swaps the post's OWN character tags (read from\n"
+        "the database) in the output tags for the given string.\n"
+        "Outputs: tags, post_id, image_url, artist, character, artist_tags.\n"
+        "artist_tags = the artist prepended to the processed tags."
     )
 
     def get_random_post(self, parquet_file, seed,
                         rating="any", rating_mode="exact",
                         tag_filter="", search_tags="",
                         replace_source="", replace_target="",
+                        replace_character="",
                         blacklist="", duckdb_path="", force_rebuild=False):
 
         try:
@@ -269,16 +297,35 @@ class DanbooruParquetRandomPost:
             black = set(self._parse_tag_list(blacklist))
             replace_source = replace_source.strip().lower()
             replace_target = replace_target.strip()
+            replace_character = (replace_character or "").strip()
 
-            tags = self._process_tags(raw_tags or "", replace_source, replace_target, black)
+            # The "who" is the post's OWN characters, straight from the
+            # database (tag_string_character): they are the character_(...)
+            # tokens the fetch put into the tags. replace_character is only
+            # the "with whom" - what those tokens become.
+            tags_list = (raw_tags or "").split()
+            if replace_character:
+                tags_list, char_hits = self._replace_post_characters(
+                    tags_list, (character or "").split(), replace_character,
+                )
+                if char_hits:
+                    rf_log("py", f"DanbooruParquet: character replacement -> {char_hits}")
+
+            tags = self._process_tags_from_list(
+                tags_list, replace_source, replace_target, black,
+            )
             artist = (artist or "").strip()
             character = (character or "").strip()
+
+            # combined output: the artist prepended to (processed) tags
+            artist_tags = f"{artist}, {tags}" if artist else tags
 
             rf_log("py", f"DanbooruParquet: done post_id={post_id} "
                          f"tags={len(tags.split(', ')) if tags else 0} "
                          f"artist={artist!r} character={character!r}")
 
-            return (tags, int(post_id), (url or "").strip(), artist, character)
+            return (tags, int(post_id), (url or "").strip(), artist, character,
+                    artist_tags)
         except Exception as e:
             rf_exc("py", e, context=f"DanbooruParquet parquet={str(parquet_file)[:60]!r}")
             raise
@@ -393,22 +440,37 @@ class DanbooruParquetRandomPost:
     # ------------------------------------------------------------------
 
     def _build_duckdb(self, parquet_path: str, db_path: str):
-        """Create (or overwrite) the DuckDB file from the parquet."""
+        """Create (or overwrite) the DuckDB file from the parquet.
+
+        Column-tolerant: snapshots vary (some mirrors/exports omit
+        tag_string_artist etc.), so any missing column becomes a constant
+        instead of failing the whole build with an opaque BinderError.
+        """
         if os.path.isfile(db_path):
             os.remove(db_path)
 
         con = duckdb.connect(db_path)
+        quoted = parquet_path.replace("'", "''")
+        cols = {row[0] for row in con.execute(
+            f"DESCRIBE SELECT * FROM read_parquet('{quoted}')").fetchall()}
+
+        def expr(name, lower=False, default=""):
+            if name in cols:
+                e = f"COALESCE({name}, '')"
+                return f"lower({e})" if lower else e
+            rf_log("py", f"DanbooruParquet: column '{name}' not in parquet, using constant", "WARN")
+            return f"'{default}'"
 
         con.execute(f"""
             CREATE TABLE posts AS
             SELECT
                 id,
-                lower(COALESCE(tag_string, '')) AS tag_string,
-                COALESCE(file_url, large_file_url, '') AS file_url,
-                lower(COALESCE(tag_string_artist, '')) AS tag_string_artist,
-                lower(COALESCE(tag_string_character, '')) AS tag_string_character,
-                lower(COALESCE(rating, 'g')) AS rating
-            FROM read_parquet('{parquet_path.replace("'", "''")}')
+                {expr('tag_string', lower=True)} AS tag_string,
+                COALESCE({expr('file_url')}, {expr('large_file_url')}, '') AS file_url,
+                {expr('tag_string_artist', lower=True)} AS tag_string_artist,
+                {expr('tag_string_character', lower=True)} AS tag_string_character,
+                {expr('rating', lower=True, default='g')} AS rating
+            FROM read_parquet('{quoted}')
         """)
 
         con.execute("CREATE INDEX idx_id ON posts(id)")
@@ -442,23 +504,51 @@ class DanbooruParquetRandomPost:
         parts = re.split(r"[,\n]+", text)
         return [p.strip().lower() for p in parts if p.strip()]
 
+    def _replace_post_characters(self, tags: list[str], char_tokens: list[str],
+                                 target: str):
+        """Replace the post's OWN characters (read from the database's
+        tag_string_character field) in the output tags with `target`.
+
+        The character tokens in the DB and in tag_string are the same
+        character_(...) format (both lowercased at build time), so matching
+        is exact - no guessing the user's spelling of "who".
+
+        If the post has characters but none of them appear in the tag
+        string (happens on real data), the replacement is appended so the
+        character is still represented.
+
+        Returns (new_tags_list, human_readable_hit_report).
+        """
+        target = (target or "").strip()
+        if not target:
+            return tags, ""
+        # danbooru marks character-less posts with the literal tag 'none'
+        post_chars = [t for t in char_tokens if t and t.lower() != "none"]
+        if not post_chars:
+            return tags, ""
+
+        hits = []
+        new_tags = []
+        for t in tags:
+            if t in post_chars:
+                new_tags.append(target)
+                hits.append(f"{t} -> {target!r}")
+            else:
+                new_tags.append(t)
+
+        if not hits:
+            new_tags.append(target)
+            hits.append(f"{post_chars[0]} (absent from tags, appended {target!r})")
+
+        return new_tags, hits
+
     @staticmethod
-    def _process_tags(raw: str, source: str, target: str, blacklist: set[str]) -> str:
-        if not raw:
-            return ""
-
-        tags = raw.split()
-
-        # 1. replacement
+    def _process_tags_from_list(tags: list[str], source: str,
+                                target: str, blacklist: set[str]) -> str:
+        # 1. replacement (exact, case-sensitive as before)
         if source:
-            new_tags = []
-            for t in tags:
-                if t == source:
-                    if target:
-                        new_tags.append(target)
-                else:
-                    new_tags.append(t)
-            tags = new_tags
+            tags = [target if (t == source and target) else t
+                    for t in tags if not (t == source and not target)]
 
         # 2. blacklist
         if blacklist:
@@ -468,8 +558,16 @@ class DanbooruParquetRandomPost:
         seen = set()
         final = []
         for t in tags:
-            if t not in seen:
+            if t and t not in seen:
                 seen.add(t)
                 final.append(t)
 
         return ", ".join(final)
+
+    @staticmethod
+    def _process_tags(raw: str, source: str, target: str, blacklist: set[str]) -> str:
+        if not raw:
+            return ""
+        return DanbooruParquetRandomPost._process_tags_from_list(
+            raw.split(), source, target, blacklist,
+        )
