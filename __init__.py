@@ -19,6 +19,7 @@ from .multimodelcheckpointiteratorfirst import MultiModelCheckpointIteratorFirst
 from .danbooru import Ranbooru
 from .csv_prompt.csv_prompt_builder import CSVPromptBuilder
 from .random_weighted_artists.random_weighted_artists import RandomWeightedArtists
+from .danbooru_parquet.danbooru_parquet_node import DanbooruParquetRandomPost
 
 
 WEB_DIRECTORY = "./web"
@@ -45,6 +46,7 @@ NODE_CLASS_MAPPINGS = {
     "MultiModelCheckpointIteratorFirst": MultiModelCheckpointIteratorFirst,
     "CSVPromptBuilder": CSVPromptBuilder,
     "RandomWeightedArtists": RandomWeightedArtists,
+    "DanbooruParquetRandomPost": DanbooruParquetRandomPost,
 
 }
 
@@ -69,6 +71,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "MultiModelPromptSaver": "MultiModelPromptSaver",
     "CSVPromptBuilder": "CSV Prompt Builder",
     "RandomWeightedArtists": "Random Weighted Artists",
+    "DanbooruParquetRandomPost": "Danbooru Parquet → Random Post",
 }
 
 __all__ = NODE_CLASS_MAPPINGS

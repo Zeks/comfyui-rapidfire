@@ -1,7 +1,6 @@
 import os
 import random
 import re
-import folder_paths
 
 try:
     import duckdb
@@ -9,14 +8,50 @@ try:
 except ImportError:
     HAS_DUCKDB = False
 
+try:
+    from ..csv_prompt.debug_log import rf_log, rf_exc
+except ImportError:  # module loaded outside package context (e.g. smoke test)
+    import importlib.util as _iul
+
+    _dbg_spec = _iul.spec_from_file_location(
+        "rf_csv_debug_log",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "csv_prompt", "debug_log.py"),
+    )
+    _dbg_mod = _iul.module_from_spec(_dbg_spec)
+    _dbg_spec.loader.exec_module(_dbg_mod)
+    rf_log, rf_exc = _dbg_mod.rf_log, _dbg_mod.rf_exc
+
+
 class DanbooruParquetRandomPost:
     """
     Loads a Danbooru posts parquet (or a pre-built DuckDB file) and returns
     a random post matching the given filters.
     Supports rating filter, boolean tag expressions, tag replacement and blacklist.
     Artist and Character are returned as separate outputs.
+
+    Insights applied from the CSVPromptBuilder investigation:
+
+    * parquet_file is FREE TEXT (as before) but resolved with abspath + ~
+      expansion, so a path relative to ComfyUI's working directory works too.
+    * VALIDATE_INPUTS: missing duckdb or a missing parquet now shows as a red
+      node error at QUEUE time, not an execute-time crash in the worker thread.
+    * IS_CHANGED = (parquet, parquet mtime, duckdb_path, force_rebuild):
+        - editing/replacing the parquet on disk re-runs the node
+        - toggling force_rebuild actually re-runs it (previously the cache
+          swallowed the toggle because it wasn't in the fingerprint)
+    * DuckDB auto-rebuilds when it is STALE: db mtime < parquet mtime, so you
+      don't have to remember force_rebuild after swapping snapshots.
+    * _connections is CLASS-level on purpose: ComfyUI instantiates a fresh
+      node object for every run, so an instance-level cache would leak a new
+      connection per run. Before rebuilding, the cached read-only connection
+      is closed - on Windows you cannot delete a .duckdb file an open
+      connection still holds.
+    * No JS / no dynamic widgets: the widget set is static, so the
+      ContainsAnyDict / addCustomWidget stack is not needed here.
+    * Everything logs through the shared [rf-csv] console stream.
     """
 
+    # class-level: shared across runs (a new instance is created per run)
     _connections = {}
 
     # Rating order from least to most explicit
@@ -29,7 +64,7 @@ class DanbooruParquetRandomPost:
                 "parquet_file": ("STRING", {
                     "default": "",
                     "multiline": False,
-                    "placeholder": "Full path to posts-snapshot.parquet"
+                    "placeholder": "Full (or CWD-relative) path to posts-snapshot.parquet"
                 }),
                 "seed": ("INT", {
                     "default": 0,
@@ -93,6 +128,34 @@ class DanbooruParquetRandomPost:
             }
         }
 
+    @classmethod
+    def VALIDATE_INPUTS(cls, parquet_file, **kwargs):
+        if not HAS_DUCKDB:
+            return "duckdb is required. Install it with: pip install duckdb"
+        p = str(parquet_file or "").strip()
+        if p and os.path.isfile(cls._resolve(p)):
+            return True
+        return (
+            f"Parquet file not found: {parquet_file!r}. Enter a full path (or a "
+            f"path relative to ComfyUI's working directory)."
+        )
+
+    @classmethod
+    def IS_CHANGED(cls, parquet_file, duckdb_path="", force_rebuild=False):
+        p = str(parquet_file or "").strip()
+        try:
+            pmtime = os.path.getmtime(cls._resolve(p)) if p and os.path.isfile(cls._resolve(p)) else 0
+        except OSError:
+            pmtime = 0
+        return (p, pmtime, str(duckdb_path or "").strip(), bool(force_rebuild))
+
+    @classmethod
+    def _resolve(cls, path):
+        raw = str(path or "").strip()
+        if not raw:
+            return ""
+        return os.path.abspath(os.path.expanduser(raw))
+
     RETURN_TYPES = ("STRING", "INT", "STRING", "STRING", "STRING")
     RETURN_NAMES = ("tags", "post_id", "image_url", "artist", "character")
     FUNCTION = "get_random_post"
@@ -110,91 +173,115 @@ class DanbooruParquetRandomPost:
                         replace_source="", replace_target="",
                         blacklist="", duckdb_path="", force_rebuild=False):
 
-        if not HAS_DUCKDB:
-            raise ImportError(
-                "duckdb is required.\n"
-                "Install it with:  pip install duckdb"
-            )
+        try:
+            if not HAS_DUCKDB:
+                raise ImportError(
+                    "duckdb is required.\n"
+                    "Install it with:  pip install duckdb"
+                )
 
-        if not parquet_file or not os.path.isfile(parquet_file):
-            raise FileNotFoundError(f"Parquet file not found: {parquet_file}")
+            parquet_file = self._resolve(parquet_file)
+            if not parquet_file or not os.path.isfile(parquet_file):
+                raise FileNotFoundError(f"Parquet file not found: {parquet_file}")
 
-        # Decide where the DuckDB file lives
-        if duckdb_path.strip():
-            db_path = os.path.abspath(duckdb_path.strip())
-        else:
-            base = os.path.splitext(os.path.abspath(parquet_file))[0]
-            db_path = base + ".duckdb"
+            rf_log("py", f"DanbooruParquet: start parquet={os.path.basename(parquet_file)!r} "
+                         f"seed={seed} rating={rating}/{rating_mode} "
+                         f"tag_filter={str(tag_filter)[:50]!r} search_tags={str(search_tags)[:50]!r} "
+                         f"force_rebuild={force_rebuild}")
 
-        # ---------- Ensure DuckDB exists ----------
-        need_build = force_rebuild or not os.path.isfile(db_path)
+            # Decide where the DuckDB file lives
+            if duckdb_path.strip():
+                db_path = self._resolve(duckdb_path)
+            else:
+                base = os.path.splitext(parquet_file)[0]
+                db_path = base + ".duckdb"
 
-        if need_build:
-            print(f"[DanbooruParquet] Building DuckDB database → {db_path}")
-            self._build_duckdb(parquet_file, db_path)
-            print(f"[DanbooruParquet] DuckDB ready.")
+            # ---------- Ensure DuckDB exists / is fresh ----------
+            # auto-rebuild when the db is older than the parquet (you swapped
+            # the snapshot and forgot force_rebuild)
+            parquet_mtime = os.path.getmtime(parquet_file)
+            db_mtime = os.path.getmtime(db_path) if os.path.isfile(db_path) else 0
+            need_build = force_rebuild or db_mtime < parquet_mtime
 
-        # ---------- Open connection (read-only) ----------
-        con = self._get_connection(db_path)
+            if need_build:
+                why = "force_rebuild" if force_rebuild else "duckdb older than parquet"
+                rf_log("py", f"DanbooruParquet: building DuckDB ({why}) -> {db_path}")
+                # close a cached read-only connection first: on Windows the
+                # .duckdb cannot be deleted while a connection holds it
+                self._close_connection(db_path)
+                self._build_duckdb(parquet_file, db_path)
+                rf_log("py", "DanbooruParquet: DuckDB ready")
 
-        # ---------- Build WHERE clauses ----------
-        where_parts = []
+            # ---------- Open connection (read-only) ----------
+            con = self._get_connection(db_path)
 
-        # 1. Rating filter
-        rating_clause = self._build_rating_clause(rating, rating_mode)
-        if rating_clause:
-            where_parts.append(rating_clause)
+            # ---------- Build WHERE clauses ----------
+            where_parts = []
 
-        # 2. Boolean tag filter (preferred)
-        if tag_filter.strip():
-            try:
-                tag_sql = self._parse_tag_expression(tag_filter.strip())
-                where_parts.append(f"({tag_sql})")
-            except Exception as e:
-                raise ValueError(f"Invalid tag_filter expression: {e}")
+            # 1. Rating filter
+            rating_clause = self._build_rating_clause(rating, rating_mode)
+            if rating_clause:
+                where_parts.append(rating_clause)
 
-        # 3. Simple search_tags (AND) - still supported
-        required = self._parse_tag_list(search_tags)
-        for tag in required:
-            where_parts.append(
-                f"list_contains(string_split(tag_string, ' '), '{tag}')"
-            )
+            # 2. Boolean tag filter (preferred)
+            if tag_filter.strip():
+                try:
+                    tag_sql = self._parse_tag_expression(tag_filter.strip())
+                    where_parts.append(f"({tag_sql})")
+                except Exception as e:
+                    raise ValueError(f"Invalid tag_filter expression: {e}")
 
-        where_sql = " AND ".join(where_parts) if where_parts else "1=1"
+            # 3. Simple search_tags (AND) - still supported
+            required = self._parse_tag_list(search_tags)
+            for tag in required:
+                where_parts.append(
+                    f"list_contains(string_split(tag_string, ' '), '{tag}')"
+                )
 
-        # ---------- Count + pick random ----------
-        count = con.execute(
-            f"SELECT count(*) FROM posts WHERE {where_sql}"
-        ).fetchone()[0]
+            where_sql = " AND ".join(where_parts) if where_parts else "1=1"
 
-        if count == 0:
-            raise ValueError(
-                f"No posts found matching the current filters.\n"
-                f"WHERE: {where_sql}"
-            )
+            # ---------- Count + pick random ----------
+            count = con.execute(
+                f"SELECT count(*) FROM posts WHERE {where_sql}"
+            ).fetchone()[0]
 
-        rng = random.Random(seed)
-        offset = rng.randrange(count)
+            if count == 0:
+                raise ValueError(
+                    f"No posts found matching the current filters.\n"
+                    f"WHERE: {where_sql}"
+                )
 
-        row = con.execute(f"""
-            SELECT id, tag_string, file_url, tag_string_artist, tag_string_character
-            FROM posts
-            WHERE {where_sql}
-            LIMIT 1 OFFSET {offset}
-        """).fetchone()
+            rf_log("py", f"DanbooruParquet: {count} posts match WHERE {where_sql[:200]}")
 
-        post_id, raw_tags, url, artist, character = row
+            rng = random.Random(seed)
+            offset = rng.randrange(count)
 
-        # ---------- Process tags ----------
-        black = set(self._parse_tag_list(blacklist))
-        replace_source = replace_source.strip().lower()
-        replace_target = replace_target.strip()
+            row = con.execute(f"""
+                SELECT id, tag_string, file_url, tag_string_artist, tag_string_character
+                FROM posts
+                WHERE {where_sql}
+                LIMIT 1 OFFSET {offset}
+            """).fetchone()
 
-        tags = self._process_tags(raw_tags or "", replace_source, replace_target, black)
-        artist = (artist or "").strip()
-        character = (character or "").strip()
+            post_id, raw_tags, url, artist, character = row
 
-        return (tags, int(post_id), (url or "").strip(), artist, character)
+            # ---------- Process tags ----------
+            black = set(self._parse_tag_list(blacklist))
+            replace_source = replace_source.strip().lower()
+            replace_target = replace_target.strip()
+
+            tags = self._process_tags(raw_tags or "", replace_source, replace_target, black)
+            artist = (artist or "").strip()
+            character = (character or "").strip()
+
+            rf_log("py", f"DanbooruParquet: done post_id={post_id} "
+                         f"tags={len(tags.split(', ')) if tags else 0} "
+                         f"artist={artist!r} character={character!r}")
+
+            return (tags, int(post_id), (url or "").strip(), artist, character)
+        except Exception as e:
+            rf_exc("py", e, context=f"DanbooruParquet parquet={str(parquet_file)[:60]!r}")
+            raise
 
     # ------------------------------------------------------------------
     # Rating helper
@@ -235,6 +322,10 @@ class DanbooruParquetRandomPost:
         Convert a simple boolean expression into DuckDB SQL.
         Supported: and, or, parentheses, tag names (with underscores).
         Example: (sex or humiliation) and nipples
+
+        NOTE (pre-existing semantics, unchanged on purpose): mixing and/or
+        without parentheses uses the LAST operator for the whole expression,
+        so always parenthesize mixed expressions.
         """
         # Tokenize
         token_pattern = r"""
@@ -324,11 +415,21 @@ class DanbooruParquetRandomPost:
         con.execute("CREATE INDEX idx_rating ON posts(rating)")
         con.close()
 
-    def _get_connection(self, db_path: str):
+    def _get_connection(self, db_path):
         abs_path = os.path.abspath(db_path)
         if abs_path not in self._connections:
             self._connections[abs_path] = duckdb.connect(abs_path, read_only=True)
         return self._connections[abs_path]
+
+    @classmethod
+    def _close_connection(cls, db_path):
+        abs_path = os.path.abspath(db_path)
+        con = cls._connections.pop(abs_path, None)
+        if con is not None:
+            try:
+                con.close()
+            except Exception as e:
+                rf_log("py", f"DanbooruParquet: close of stale connection failed: {e}", "ERR")
 
     # ------------------------------------------------------------------
     # Tag helpers
@@ -372,12 +473,3 @@ class DanbooruParquetRandomPost:
                 final.append(t)
 
         return ", ".join(final)
-
-# Register
-NODE_CLASS_MAPPINGS = {
-    "DanbooruParquetRandomPost": DanbooruParquetRandomPost
-}
-
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "DanbooruParquetRandomPost": "Danbooru Parquet → Random Post"
-}
