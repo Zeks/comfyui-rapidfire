@@ -19,7 +19,7 @@ class StringHasher:
     FUNCTION = "pass_string"
     OUTPUT_NODE = True
 
-    CATEGORY = "utils"
+    CATEGORY = "rapidfire"
 
     def pass_string(self, string):
         return (string,)

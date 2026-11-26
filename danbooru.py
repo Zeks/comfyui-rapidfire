@@ -112,7 +112,7 @@ class Ranbooru:
 
     RETURN_TYPES = ("STRING", "IMAGE",)
     FUNCTION = "ranbooru"
-    CATEGORY = "Ranbooru Nodes"
+    CATEGORY = "rapidfire"
 
     def IS_CHANGED(self, **kwargs):
         return float('nan')

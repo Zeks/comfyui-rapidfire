@@ -79,7 +79,7 @@ class RandomCharacterSelector:
         "lora1", "lora2"
     )
     FUNCTION = "process"
-    CATEGORY = "conditioning"
+    CATEGORY = "rapidfire"
 
     def __init__(self):
         self.database = CharacterDatabase()

@@ -140,7 +140,7 @@ class CSVPromptBuilder:
 
     RETURN_TYPES = ("STRING",)
     FUNCTION = "build_prompt"
-    CATEGORY = "Prompt Nodes/CSV"
+    CATEGORY = "rapidfire"
 
     @classmethod
     def build_prompt(cls, csv_file, seed, unique_id=None, **kwargs):

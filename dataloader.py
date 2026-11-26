@@ -30,7 +30,7 @@ class ImmatureImageDataLoader:
     OUTPUT_NODE = True
 
     FUNCTION = "loadImageData"
-    CATEGORY = "utils"
+    CATEGORY = "rapidfire"
 
     def _load_if_needed(self, date, subfolder):
         date_format = "%Y-%m-%d"

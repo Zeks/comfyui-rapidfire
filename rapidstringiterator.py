@@ -23,7 +23,7 @@ class RapidStringIterator:
     RETURN_TYPES = ("STRING", "INT", "BOOLEAN")
     RETURN_NAMES = ("current_string", "current_index", "is_last")
     FUNCTION = "iterate"
-    CATEGORY = "custom/iterators"
+    CATEGORY = "rapidfire"
     
     def iterate(self, string_list, reset=False, node_id="iterator_nowrap"):
         strings = [s.strip() for s in string_list.split('\n') if s.strip()]

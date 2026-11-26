@@ -20,7 +20,7 @@ class BracketEscaper:
     FUNCTION = "escaped_brackets"
     OUTPUT_NODE = True
 
-    CATEGORY = "utils"
+    CATEGORY = "rapidfire"
 
     def escaped_brackets(self, string):
         string = string.strip()

@@ -17,7 +17,7 @@ class CsvWriterNode:
     RETURN_TYPES = ()
     FUNCTION = "append_to_jsonl"
     OUTPUT_NODE = True
-    CATEGORY = "utils"
+    CATEGORY = "rapidfire"
 
     def append_to_jsonl(self, seed, width, height, body):
         current_date = datetime.now().strftime("%Y-%m-%d")

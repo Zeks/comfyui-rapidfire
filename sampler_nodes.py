@@ -31,7 +31,7 @@ class KSampler_progress(a1111_compat.KSampler_inspire):
                     }
                 }
 
-    CATEGORY = "InspirePack/analysis"
+    CATEGORY = "rapidfire"
 
     RETURN_TYPES = ("LATENT", "LATENT")
     RETURN_NAMES = ("latent", "progress_latent")
@@ -99,7 +99,7 @@ class KSamplerAdvanced_progress(a1111_compat.KSamplerAdvanced_inspire):
 
     FUNCTION = "doit"
 
-    CATEGORY = "InspirePack/analysis"
+    CATEGORY = "rapidfire"
 
     RETURN_TYPES = ("LATENT", "LATENT")
     RETURN_NAMES = ("latent", "progress_latent")
@@ -303,7 +303,7 @@ class ScheduledCFGGuider:
     RETURN_TYPES = ("GUIDER", "SIGMAS")
 
     FUNCTION = "get_guider"
-    CATEGORY = "sampling/custom_sampling/guiders"
+    CATEGORY = "rapidfire"
 
     def get_guider(self, model, positive, negative, sigmas, from_cfg, to_cfg, schedule):
         guider = Guider_scheduled(model, sigmas, from_cfg, to_cfg, schedule)
@@ -330,7 +330,7 @@ class ScheduledPerpNegCFGGuider:
     RETURN_TYPES = ("GUIDER", "SIGMAS")
 
     FUNCTION = "get_guider"
-    CATEGORY = "sampling/custom_sampling/guiders"
+    CATEGORY = "rapidfire"
 
     def get_guider(self, model, positive, negative, empty_conditioning, neg_scale, sigmas, from_cfg, to_cfg, schedule):
         guider = Guider_PerpNeg_scheduled(model, sigmas, from_cfg, to_cfg, schedule, neg_scale)

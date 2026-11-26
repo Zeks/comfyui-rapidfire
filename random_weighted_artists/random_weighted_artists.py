@@ -109,7 +109,7 @@ class RandomWeightedArtists:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("weighted_artists", "all_artists")
     FUNCTION = "generate_weighted_artists"
-    CATEGORY = "Prompt Nodes/CSV"
+    CATEGORY = "rapidfire"
 
     def generate_weighted_artists(self, csv_file, seed, min_artists, max_artists):
         rf_log("py", f"RandomWeightedArtists: csv={str(csv_file)[:60]!r} seed={seed} "

@@ -183,7 +183,7 @@ class DanbooruParquetRandomPost:
     RETURN_TYPES = ("STRING", "INT", "STRING", "STRING", "STRING", "STRING")
     RETURN_NAMES = ("tags", "post_id", "image_url", "artist", "character", "artist_tags")
     FUNCTION = "get_random_post"
-    CATEGORY = "Danbooru"
+    CATEGORY = "rapidfire"
     DESCRIPTION = (
         "Pick a random post from a local Danbooru posts parquet / DuckDB.\n"
         "Supports rating filter (exact / and below / and above),\n"

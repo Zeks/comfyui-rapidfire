@@ -65,7 +65,7 @@ class RandomCharacterSelector:
     RETURN_TYPES = ("STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING", "STRING")
     RETURN_NAMES = ("full_prompt", "name1", "name2", "name3", "name4", "tags1", "tags2", "tags3", "tags4")
     FUNCTION = "process"
-    CATEGORY = "conditioning"
+    CATEGORY = "rapidfire"
 
     def __init__(self):
         self.database = CharacterDatabase()

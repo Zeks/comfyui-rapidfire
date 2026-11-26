@@ -11,6 +11,7 @@ any = AnyType("*")
 
 
 class RapidSchedulerSelector:
+    CATEGORY = "rapidfire"
     RETURN_TYPES = (comfy.samplers.KSampler.SCHEDULERS, any,)
     RETURN_NAMES = ("scheduler","scheduler_name",)
     FUNCTION = "get_name"
@@ -24,6 +25,7 @@ class RapidSchedulerSelector:
 
 
 class RapidSchedulerCombo:
+    CATEGORY = "rapidfire"
     RETURN_TYPES = (comfy.samplers.KSampler.SAMPLERS, any,)
     RETURN_NAMES = ("sampler", "scheduler")
     FUNCTION = "get_name"

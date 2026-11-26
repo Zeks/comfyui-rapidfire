@@ -11,6 +11,8 @@ class AnyType(str):
 any = AnyType("*")
 
 class CachedCheckpoint:
+    CATEGORY = "rapidfire"
+
     def __init__(self):
         self.last_checkpoint = None
         self.last_checkpoint_path = None

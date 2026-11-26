@@ -76,7 +76,7 @@ class LoraTagLoader:
     RETURN_NAMES = ("MODEL", "CLIP", "STRING")
     FUNCTION = "load_lora"
 
-    CATEGORY = "loaders"
+    CATEGORY = "rapidfire"
 
     def load_lora(self, model, clip, text):
         # print(f"\nLoraTagLoader input text: { text }")
@@ -157,7 +157,7 @@ class AdvancedCLIPTextEncodeWithBreak:
     RETURN_TYPES = ("CONDITIONING",)
     FUNCTION = "encode"
 
-    CATEGORY = "conditioning/advanced"
+    CATEGORY = "rapidfire"
 
     def _encode(self, clip, text, token_normalization, weight_interpretation):
         embeddings_final, pooled = advanced_encode(clip, text, token_normalization, weight_interpretation, w_max=1.0)
@@ -221,7 +221,7 @@ class MultiModelAdvancedKsampler:
     RETURN_TYPES = ("LATENT", "STRING", "INT", "STRING", "STRING")
     RETURN_NAMES = ("LATENT", "prompt", "seed", "lora", "settings")
     FUNCTION = "sample"
-    CATEGORY = "sampling"
+    CATEGORY = "rapidfire"
     
     def print_memory_usage(self):
         process = psutil.Process(os.getpid())
@@ -732,7 +732,7 @@ class MultiModelPromptSaver:
     RETURN_NAMES = ("FILENAME", "FILE_PATH", "METADATA")
     FUNCTION = "save_images"
     OUTPUT_NODE = True
-    CATEGORY = "SD Prompt Reader"
+    CATEGORY = "rapidfire"
 
     def save_images(self, images, settings, **kwargs):
         print("\n[DEBUG] save_images called with kwargs:")

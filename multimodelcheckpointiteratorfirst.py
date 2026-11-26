@@ -75,7 +75,7 @@ class LoraTagLoader:
     RETURN_NAMES = ("MODEL", "CLIP", "STRING")
     FUNCTION = "load_lora"
 
-    CATEGORY = "loaders"
+    CATEGORY = "rapidfire"
 
     def load_lora(self, model, clip, text):
         # print(f"\nLoraTagLoader input text: { text }")
@@ -156,7 +156,7 @@ class AdvancedCLIPTextEncodeWithBreak:
     RETURN_TYPES = ("CONDITIONING",)
     FUNCTION = "encode"
 
-    CATEGORY = "conditioning/advanced"
+    CATEGORY = "rapidfire"
 
     def _encode(self, clip, text, token_normalization, weight_interpretation):
         embeddings_final, pooled = advanced_encode(clip, text, token_normalization, weight_interpretation, w_max=1.0)
@@ -224,7 +224,7 @@ class MultiModelCheckpointIteratorFirst:
     RETURN_TYPES = ("LATENT", "STRING", "INT", "STRING", "STRING", "STRING")  # Added 6th output
     RETURN_NAMES = ("LATENT", "prompt", "seed", "lora", "settings", "used_ckpt_name")  # New output
     FUNCTION = "sample"
-    CATEGORY = "sampling"
+    CATEGORY = "rapidfire"
     
     def print_memory_usage(self):
         process = psutil.Process(os.getpid())

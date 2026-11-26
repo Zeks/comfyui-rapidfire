@@ -20,7 +20,7 @@ class ImmatureImageCounter:
     FUNCTION = "count_images"
     OUTPUT_NODE = True
 
-    CATEGORY = "utils"
+    CATEGORY = "rapidfire"
 
     def count_images(self, date, subfolder):
         dateFormat = "%Y-%m-%d"

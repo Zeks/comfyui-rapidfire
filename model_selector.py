@@ -4,6 +4,8 @@ import folder_paths
 class ModelSelector:
     """Selects a checkpoint name without loading it. Outputs the model name as a string."""
 
+    CATEGORY = "rapidfire"
+
     @classmethod
     def INPUT_TYPES(s):
         return {

@@ -52,7 +52,7 @@ class RandomNoise:
 
     RETURN_TYPES = ("NOISE",)
     FUNCTION = "get_noise"
-    CATEGORY = "InspirePack/a1111_compat"
+    CATEGORY = "rapidfire"
 
     def get_noise(self, noise_seed, noise_mode, batch_seed_mode, variation_seed, variation_strength, variation_method="linear", internal_seed=None):
         if internal_seed is None:
@@ -148,7 +148,7 @@ class KSampler_inspire:
     RETURN_TYPES = ("LATENT",)
     FUNCTION = "doit"
 
-    CATEGORY = "InspirePack/a1111_compat"
+    CATEGORY = "rapidfire"
 
     @staticmethod
     def doit(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, denoise, noise_mode,
@@ -193,7 +193,7 @@ class KSamplerAdvanced_inspire:
     RETURN_TYPES = ("LATENT",)
     FUNCTION = "doit"
 
-    CATEGORY = "InspirePack/a1111_compat"
+    CATEGORY = "rapidfire"
 
     @staticmethod
     def sample(model, add_noise, noise_seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, start_at_step, end_at_step, noise_mode, return_with_leftover_noise,
@@ -245,7 +245,7 @@ class KSampler_inspire_pipe:
     RETURN_TYPES = ("LATENT", "VAE")
     FUNCTION = "sample"
 
-    CATEGORY = "InspirePack/a1111_compat"
+    CATEGORY = "rapidfire"
 
     def sample(self, basic_pipe, seed, steps, cfg, sampler_name, scheduler, latent_image, denoise, noise_mode, batch_seed_mode="comfy",
                variation_seed=None, variation_strength=None, scheduler_func_opt=None, internal_seed=None):
@@ -286,7 +286,7 @@ class KSamplerAdvanced_inspire_pipe:
     RETURN_TYPES = ("LATENT", "VAE", )
     FUNCTION = "sample"
 
-    CATEGORY = "InspirePack/a1111_compat"
+    CATEGORY = "rapidfire"
 
     def sample(self, basic_pipe, add_noise, noise_seed, steps, cfg, sampler_name, scheduler, latent_image, start_at_step, end_at_step, noise_mode, return_with_leftover_noise,
                denoise=1.0, batch_seed_mode="comfy", variation_seed=None, variation_strength=None, noise_opt=None, scheduler_func_opt=None, internal_seed=None):
@@ -384,7 +384,7 @@ class HyperTileInspire:
     RETURN_TYPES = ("MODEL",)
     FUNCTION = "patch"
 
-    CATEGORY = "InspirePack/__for_testing"
+    CATEGORY = "rapidfire"
 
     def patch(self, model, tile_size, swap_size, max_depth, scale_depth, seed):
         latent_tile_size = max(32, tile_size) // 8

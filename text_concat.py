@@ -1,6 +1,8 @@
 class TextConcat:
     """Concatenates 6 string inputs using a separator. Empty inputs are skipped."""
 
+    CATEGORY = "rapidfire"
+
     @classmethod
     def INPUT_TYPES(s):
         return {

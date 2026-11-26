@@ -74,7 +74,7 @@ class LoraTagLoader:
     RETURN_NAMES = ("MODEL", "CLIP", "STRING")
     FUNCTION = "load_lora"
 
-    CATEGORY = "loaders"
+    CATEGORY = "rapidfire"
 
     def cleanup(self):
         """Clean up all loaded LoRA weights"""
@@ -169,7 +169,7 @@ class AdvancedCLIPTextEncodeWithBreak:
     RETURN_TYPES = ("CONDITIONING",)
     FUNCTION = "encode"
 
-    CATEGORY = "conditioning/advanced"
+    CATEGORY = "rapidfire"
 
     def _encode(self, clip, text, token_normalization, weight_interpretation):
         embeddings_final, pooled = advanced_encode(clip, text, token_normalization, weight_interpretation, w_max=1.0)
@@ -230,7 +230,7 @@ class MultiModelCheckpointIterator:
     RETURN_TYPES = ("LATENT", "STRING")
     RETURN_NAMES = ("LATENT", "settings")
     FUNCTION = "sample"
-    CATEGORY = "sampling"
+    CATEGORY = "rapidfire"
     
     def __init__(self):
         self.loaded_checkpoints = {}  # Dictionary to store loaded checkpoints by name
@@ -707,7 +707,7 @@ class MultiModelPromptSaverIterative:
     RETURN_NAMES = ("FILENAME", "FILE_PATH", "METADATA")
     FUNCTION = "save_images"
     OUTPUT_NODE = True
-    CATEGORY = "SD Prompt Reader"
+    CATEGORY = "rapidfire"
 
     def save_images(
         self,

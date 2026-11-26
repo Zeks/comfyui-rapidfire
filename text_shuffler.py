@@ -4,6 +4,8 @@ import random
 class TextShuffler:
     """Splits text on a separator, shuffles the tokens using a seed, and rejoins them in the same format."""
 
+    CATEGORY = "rapidfire"
+
     @classmethod
     def INPUT_TYPES(s):
         return {
